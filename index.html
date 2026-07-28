@@ -20,11 +20,16 @@
   .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;}
   .header h1{font-size:18px;font-weight:600;margin:0;color:var(--accent-text);}
   select{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:13px;font-family:inherit;}
+  .picker-row{display:flex;gap:8px;align-items:center;}
   .scan-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:20px;}
   .scan-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+  .model-row{display:flex;gap:10px;margin-bottom:14px;}
+  .model-row select, .model-row input{flex:1;padding:10px 12px;font-size:14px;}
   #scan-input{width:100%;padding:16px 14px;font-size:20px;font-family:monospace;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);outline:none;}
   #scan-input:focus{border-color:var(--accent);}
+  #scan-input:disabled{opacity:0.5;cursor:not-allowed;}
   .scan-hint{font-size:12px;color:var(--text3);margin-top:10px;}
+  .scan-warn{font-size:12px;color:var(--amber-text);margin-top:10px;}
   .stats{display:flex;gap:12px;margin-bottom:20px;}
   .stat{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;}
   .stat-num{font-size:28px;font-weight:600;color:var(--accent-text);}
@@ -32,6 +37,7 @@
   .log-title{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
   .log-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;font-size:13px;}
   .log-serial{font-family:monospace;}
+  .log-model{color:var(--text3);font-size:11px;margin-left:8px;}
   .log-ok{color:var(--green-text);}
   .log-dupe{color:var(--amber-text);}
   .empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px;}
@@ -59,9 +65,14 @@
   </div>
 
   <div class="scan-card">
+    <div class="scan-label">Model</div>
+    <div class="model-row">
+      <select id="model-select" style="display:none;"></select>
+      <input id="model-text-input" type="text" placeholder="Model name" style="display:none;">
+    </div>
     <div class="scan-label">Scan a watch to add it to stock</div>
     <input id="scan-input" type="text" autocomplete="off" placeholder="Scan or type serial number, then Enter" autofocus>
-    <div class="scan-hint">Cursor stays here — just keep scanning. Each scan adds one unit as "in stock."</div>
+    <div class="scan-hint" id="scan-hint">Cursor stays here — just keep scanning. Each scan adds one unit as "in stock."</div>
   </div>
 
   <div class="stats">
@@ -94,6 +105,8 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let activeBrand = localStorage.getItem('wh_active_brand') || 'Nodus';
+let activeModel = localStorage.getItem('wh_active_model_' + activeBrand) || '';
+let nodusModels = []; // populated from Squarespace on load, Nodus only for now
 let adminUser = null; // {name, role, email, brands} — same shape Pivot stores
 
 function $(id){ return document.getElementById(id); }
@@ -129,11 +142,12 @@ function showGate(){
   $('app').style.display = 'none';
 }
 
-function showApp(){
+async function showApp(){
   $('gate').style.display = 'none';
   $('app').style.display = 'block';
   $('whoami').innerHTML = `Signed in as ${escapeHtml(adminUser.name)} <button onclick="signOut()">Sign out</button>`;
   $('brand-select').value = activeBrand;
+  await renderModelPicker();
   renderLog();
   refreshStats();
   $('scan-input')?.focus();
@@ -148,6 +162,81 @@ function showToast(msg){
 }
 
 let recentScans = []; // in-memory log for this session, newest first
+
+// ==================== MODEL PICKER ====================
+// Nodus models are pulled live from Squarespace (via a Supabase Edge
+// Function, since the API key can't live in the browser). Connexus isn't
+// wired up to a Squarespace store yet, so it gets a plain text field for
+// now — this is the first brand built, per plan, not an oversight.
+async function loadNodusModelsFromSquarespace(){
+  if(nodusModels.length) return nodusModels;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/squarespace-products`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+    });
+    const result = await res.json();
+    if(!result.ok){ showToast('Could not load models from Squarespace — ' + (result.error||'try reloading')); return []; }
+    nodusModels = result.models || [];
+  } catch(e){
+    showToast('Could not load models from Squarespace — check connection');
+  }
+  return nodusModels;
+}
+
+async function renderModelPicker(){
+  const selectEl = $('model-select');
+  const textEl = $('model-text-input');
+  activeModel = localStorage.getItem('wh_active_model_' + activeBrand) || '';
+
+  if(activeBrand === 'Nodus'){
+    textEl.style.display = 'none';
+    selectEl.style.display = 'block';
+    selectEl.innerHTML = '<option value="">Loading models…</option>';
+    const models = await loadNodusModelsFromSquarespace();
+    if(!models.length){
+      selectEl.innerHTML = '<option value="">Could not load — reload page</option>';
+    } else {
+      selectEl.innerHTML = '<option value="">Select a model…</option>' +
+        models.map(m => `<option value="${escapeHtml(m)}" ${m===activeModel?'selected':''}>${escapeHtml(m)}</option>`).join('');
+    }
+  } else {
+    selectEl.style.display = 'none';
+    textEl.style.display = 'block';
+    textEl.value = activeModel;
+  }
+  updateScanGate();
+}
+
+function updateScanGate(){
+  const hasModel = !!activeModel.trim();
+  $('scan-input').disabled = !hasModel;
+  $('scan-hint').style.display = hasModel ? 'block' : 'none';
+  const warnEl = document.getElementById('scan-warn-msg');
+  if(!hasModel){
+    if(!warnEl){
+      const w = document.createElement('div');
+      w.className = 'scan-warn';
+      w.id = 'scan-warn-msg';
+      w.textContent = 'Pick a model above before scanning.';
+      $('scan-input').insertAdjacentElement('afterend', w);
+    }
+  } else if(warnEl){
+    warnEl.remove();
+  }
+}
+
+$('model-select').addEventListener('change', (e) => {
+  activeModel = e.target.value;
+  localStorage.setItem('wh_active_model_' + activeBrand, activeModel);
+  updateScanGate();
+  if(activeModel) $('scan-input').focus();
+});
+
+$('model-text-input').addEventListener('input', (e) => {
+  activeModel = e.target.value;
+  localStorage.setItem('wh_active_model_' + activeBrand, activeModel);
+  updateScanGate();
+});
 
 async function refreshStats(){
   const { count: inStockCount } = await sb.from('warehouse_units').select('id', { count: 'exact', head: true })
@@ -168,7 +257,7 @@ function renderLog(){
   }
   el.innerHTML = recentScans.map(r => `
     <div class="log-row">
-      <span class="log-serial">${escapeHtml(r.serial)}</span>
+      <span><span class="log-serial">${escapeHtml(r.serial)}</span><span class="log-model">${escapeHtml(r.model||'')}</span></span>
       <span class="${r.ok ? 'log-ok' : 'log-dupe'}">${escapeHtml(r.message)}</span>
     </div>
   `).join('');
@@ -181,12 +270,13 @@ function escapeHtml(s){
 async function addScannedUnit(serial){
   serial = serial.trim();
   if(!serial) return;
+  if(!activeModel.trim()){ showToast('Pick a model before scanning'); return; }
 
   const { data: existing } = await sb.from('warehouse_units').select('id,status')
     .eq('brand', activeBrand).eq('serial_number', serial).maybeSingle();
 
   if(existing){
-    recentScans.unshift({ serial, ok: false, message: `Already in system (${existing.status})` });
+    recentScans.unshift({ serial, model: activeModel, ok: false, message: `Already in system (${existing.status})` });
     showToast(`${serial} is already logged — status: ${existing.status}`);
     renderLog();
     return;
@@ -195,6 +285,7 @@ async function addScannedUnit(serial){
   const { error } = await sb.from('warehouse_units').insert({
     serial_number: serial,
     brand: activeBrand,
+    model: activeModel,
     status: 'in_stock',
     received_at: new Date().toISOString(),
     kitted_at: new Date().toISOString(),
@@ -202,10 +293,10 @@ async function addScannedUnit(serial){
   });
 
   if(error){
-    recentScans.unshift({ serial, ok: false, message: 'Error — not saved' });
+    recentScans.unshift({ serial, model: activeModel, ok: false, message: 'Error — not saved' });
     showToast('Could not save that scan — try again');
   } else {
-    recentScans.unshift({ serial, ok: true, message: 'Added — in stock' });
+    recentScans.unshift({ serial, model: activeModel, ok: true, message: 'Added — in stock' });
   }
   recentScans = recentScans.slice(0, 25);
   renderLog();
@@ -220,19 +311,21 @@ $('scan-input').addEventListener('keydown', (e) => {
   }
 });
 
-$('brand-select').addEventListener('change', (e) => {
+$('brand-select').addEventListener('change', async (e) => {
   activeBrand = e.target.value;
   localStorage.setItem('wh_active_brand', activeBrand);
   recentScans = [];
+  await renderModelPicker();
   renderLog();
   refreshStats();
-  $('scan-input').focus();
+  if(activeModel) $('scan-input').focus();
 });
 
 // Keep the scan input focused — this is a shared floor station, not a
-// browsing session, so the cursor should never wander off the scan box.
+// browsing session, so the cursor should never wander off the scan box,
+// except onto the brand/model pickers themselves.
 document.addEventListener('click', (e) => {
-  if(e.target.id !== 'brand-select') $('scan-input').focus();
+  if(!['brand-select','model-select','model-text-input'].includes(e.target.id) && !e.target.disabled) $('scan-input').focus();
 });
 
 renderLog();
