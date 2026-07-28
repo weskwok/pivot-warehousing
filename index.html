@@ -187,7 +187,7 @@ function showGate(){
 async function showApp(){
   $('gate').style.display = 'none';
   $('app').style.display = 'block';
-  $('whoami').innerHTML = `Signed in as ${escapeHtml(adminUser.name)} <button onclick="signOut()">Sign out</button>`;
+  $('whoami').innerHTML = `Signed in as ${escapeHtml(adminUser.name)} · <a href="https://pivot.noduswatches.com/" style="color:var(--text3);">Switch workspace</a> · <button onclick="signOut()">Sign out</button>`;
   $('brand-select').value = activeBrand;
   $('wh-settings-btn').style.display = adminUser.role === 'admin' ? 'inline-block' : 'none';
   await renderModelPicker();
