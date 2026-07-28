@@ -87,7 +87,10 @@
     </div>
   </div>
 
-  <div class="log-title">Recent scans</div>
+  <div class="log-title">Current stock by model</div>
+  <div id="stock-by-model"></div>
+
+  <div class="log-title" style="margin-top:24px;">Recent scans</div>
   <div id="log"></div>
 </div>
 
@@ -267,6 +270,31 @@ async function refreshStats(){
   const { count: todayCount } = await sb.from('warehouse_units').select('id', { count: 'exact', head: true })
     .eq('brand', activeBrand).gte('created_at', startOfDay.toISOString());
   $('stat-today').textContent = todayCount ?? 0;
+
+  await refreshStockByModel();
+}
+
+async function refreshStockByModel(){
+  const el = $('stock-by-model');
+  const { data, error } = await sb.from('warehouse_units').select('model')
+    .eq('brand', activeBrand).eq('status', 'in_stock');
+  if(error || !data){ el.innerHTML = '<div class="empty">Could not load stock.</div>'; return; }
+
+  const counts = {};
+  data.forEach(r => {
+    const key = (r.model && r.model.trim()) || 'Unspecified';
+    counts[key] = (counts[key]||0) + 1;
+  });
+
+  const keys = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || a.localeCompare(b));
+  if(!keys.length){ el.innerHTML = '<div class="empty">Nothing in stock yet for this brand.</div>'; return; }
+
+  el.innerHTML = keys.map(k => `
+    <div class="log-row">
+      <span>${escapeHtml(k)}</span>
+      <span style="font-weight:600;">${counts[k]}</span>
+    </div>
+  `).join('');
 }
 
 function renderLog(){
