@@ -62,6 +62,7 @@
       <option value="Nodus">Nodus</option>
       <option value="Connexus">Connexus</option>
     </select>
+    <button id="wh-settings-btn" onclick="openWarehousingSettings()" style="display:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:14px;cursor:pointer;margin-left:8px;" title="Settings">⚙</button>
   </div>
 
   <div class="scan-card">
@@ -91,6 +92,24 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<div id="wh-settings-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;align-items:center;justify-content:center;" onclick="if(event.target===this)closeWarehousingSettings()">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:420px;max-width:90vw;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="font-size:15px;font-weight:600;color:var(--accent-text);">Settings</div>
+      <button onclick="closeWarehousingSettings()" style="background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;">×</button>
+    </div>
+    <div style="font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Squarespace API key</div>
+    <p style="font-size:12px;color:var(--text2);margin:0 0 12px;line-height:1.5;">Powers the Model dropdown for Nodus. Stored the same locked-down way as the rest of Pivot's integration keys — not readable from the browser once saved, only through a server-side function.</p>
+    <div id="wh-sq-status" style="font-size:12.5px;color:var(--text3);margin-bottom:12px;">Checking…</div>
+    <input id="wh-sq-key-input" type="password" placeholder="Paste the Squarespace API key" autocomplete="off" style="width:100%;padding:10px 12px;font-size:13px;font-family:monospace;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);outline:none;margin-bottom:12px;">
+    <div style="display:flex;gap:8px;">
+      <button onclick="saveSquarespaceKey()" style="flex:1;background:var(--accent);color:#04342C;font-weight:600;border:none;border-radius:var(--radius);padding:10px;font-size:13px;cursor:pointer;">Save key</button>
+      <button onclick="removeSquarespaceKey()" style="background:none;color:var(--amber-text);border:1px solid var(--amber-border);border-radius:var(--radius);padding:10px 14px;font-size:13px;cursor:pointer;">Remove</button>
+    </div>
+    <div id="wh-sq-msg" style="margin-top:10px;font-size:12px;"></div>
+  </div>
+</div>
 
 <div class="gate" id="gate" style="display:none;">
   <h2>Sign in required</h2>
@@ -147,6 +166,7 @@ async function showApp(){
   $('app').style.display = 'block';
   $('whoami').innerHTML = `Signed in as ${escapeHtml(adminUser.name)} <button onclick="signOut()">Sign out</button>`;
   $('brand-select').value = activeBrand;
+  $('wh-settings-btn').style.display = adminUser.role === 'admin' ? 'inline-block' : 'none';
   await renderModelPicker();
   renderLog();
   refreshStats();
@@ -327,6 +347,77 @@ $('brand-select').addEventListener('change', async (e) => {
 document.addEventListener('click', (e) => {
   if(!['brand-select','model-select','model-text-input'].includes(e.target.id) && !e.target.disabled) $('scan-input').focus();
 });
+
+// ==================== SETTINGS (Squarespace key) ====================
+// Reuses the exact same manage-integration-secret function and locked-down
+// integration_secrets table that Pivot's main Settings → Integrations uses
+// for Stripe — just a different service_name. No new backend storage
+// needed for this part.
+async function callIntegrationSecret(action, extra){
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/manage-integration-secret`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY },
+    body: JSON.stringify({ service_name: 'squarespace', action, ...(extra||{}) })
+  });
+  return res.json().catch(() => ({ ok:false, error:'Unexpected response from server' }));
+}
+
+async function openWarehousingSettings(){
+  $('wh-settings-modal').style.display = 'flex';
+  $('wh-sq-key-input').value = '';
+  $('wh-sq-msg').textContent = '';
+  const statusEl = $('wh-sq-status');
+  statusEl.textContent = 'Checking…';
+  try {
+    const result = await callIntegrationSecret('status');
+    if(!result.ok){ statusEl.textContent = 'Could not check status — ' + (result.error||'try again'); return; }
+    statusEl.innerHTML = result.configured
+      ? `<span style="color:var(--green-text);">✓ Key configured</span> — ending in •••• ${escapeHtml(result.last4||'')}`
+      : `<span style="color:var(--amber-text);">No key configured yet</span> — the Model dropdown won't load until one is saved`;
+  } catch(e){
+    statusEl.textContent = 'Could not check status — ' + (e?.message||'network error');
+  }
+}
+
+function closeWarehousingSettings(){
+  $('wh-settings-modal').style.display = 'none';
+}
+
+async function saveSquarespaceKey(){
+  const value = $('wh-sq-key-input').value.trim();
+  const msgEl = $('wh-sq-msg');
+  if(!value){ msgEl.textContent = 'Paste the key first.'; return; }
+  msgEl.style.color = 'var(--text3)';
+  msgEl.textContent = 'Saving…';
+  try {
+    const result = await callIntegrationSecret('save', { secret_value: value });
+    if(!result.ok){ msgEl.style.color = 'var(--amber-text)'; msgEl.textContent = 'Failed: ' + (result.error||'unknown error'); return; }
+    $('wh-sq-key-input').value = '';
+    msgEl.style.color = 'var(--green-text)';
+    msgEl.textContent = 'Saved.';
+    nodusModels = []; // clear cache so the next model load picks up the new key
+    openWarehousingSettings();
+  } catch(e){
+    msgEl.style.color = 'var(--amber-text)';
+    msgEl.textContent = 'Failed: ' + (e?.message||'network error');
+  }
+}
+
+async function removeSquarespaceKey(){
+  if(!confirm('Remove the saved Squarespace key? The Model dropdown for Nodus will stop loading until a new one is saved.')) return;
+  const msgEl = $('wh-sq-msg');
+  try {
+    const result = await callIntegrationSecret('delete');
+    if(!result.ok){ msgEl.style.color = 'var(--amber-text)'; msgEl.textContent = 'Failed: ' + (result.error||'unknown error'); return; }
+    msgEl.style.color = 'var(--text3)';
+    msgEl.textContent = 'Removed.';
+    nodusModels = [];
+    openWarehousingSettings();
+  } catch(e){
+    msgEl.style.color = 'var(--amber-text)';
+    msgEl.textContent = 'Failed: ' + (e?.message||'network error');
+  }
+}
 
 renderLog();
 checkSharedSession();
