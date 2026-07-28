@@ -7,48 +7,65 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
   :root{
-    --bg:#0A1F1D; --surface:#0F2A27; --surface2:#123330; --border:#1C3E3A;
-    --text:#EAF6F3; --text2:#9FC4BD; --text3:#6E938C;
-    --accent:#14A899; --accent-text:#8ED4F5;
-    --green-bg:#0F3A2C; --green-text:#5AD6A0; --green-border:#1E5C46;
-    --amber-bg:#3A2E0F; --amber-text:#F2C14E; --amber-border:#5C4B1E;
-    --radius:8px;
+    --bg:#ffffff;--surface:#ffffff;--surface2:#f3f9f8;
+    --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.15);
+    --text:#1c3a37;--text2:#4a8079;--text3:#8fbab4;
+    --accent:#5CC8F2;--accent-contrast:#0B3A56;--accent-text:#0B3A56;
+    --green-bg:#e6f4e8;--green-border:#a8d4ad;--green-text:#1a5c22;
+    --amber-bg:#fdf5e6;--amber-border:#e8d5a0;--amber-text:#7a5c10;
+    --red-text:#8b2e28;--red-border:#e8c0bc;
+    --radius:4px;--radius-lg:6px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1e3a52;--surface:#24445e;--surface2:#2e5370;
+      --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+      --text:#e8f4fb;--text2:#9dc0d8;--text3:#7098b5;
+      --accent:#5CC8F2;--accent-contrast:#0B3A56;--accent-text:#5CC8F2;
+      --green-bg:#12281a;--green-border:#2b5c3a;--green-text:#7ddb96;
+      --amber-bg:#2e2410;--amber-border:#6b551f;--amber-text:#e8c667;
+      --red-text:#e88a7d;--red-border:#6b332c;
+    }
   }
   *{box-sizing:border-box;}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;min-height:100vh;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased;}
   .wrap{max-width:640px;margin:0 auto;padding:32px 20px 80px;}
   .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;}
-  .header h1{font-size:18px;font-weight:600;margin:0;color:var(--accent-text);}
-  select{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:13px;font-family:inherit;}
+  .header h1{font-size:16px;font-weight:600;margin:0;color:var(--text);}
+  select{background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:var(--radius);padding:8px 10px;font-size:12px;font-family:inherit;}
   .picker-row{display:flex;gap:8px;align-items:center;}
-  .scan-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:20px;}
-  .scan-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+  .scan-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:16px;}
+  .scan-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.15em;margin-bottom:10px;font-weight:500;}
   .model-row{display:flex;gap:10px;margin-bottom:14px;}
-  .model-row select, .model-row input{flex:1;padding:10px 12px;font-size:14px;}
-  #scan-input{width:100%;padding:16px 14px;font-size:20px;font-family:monospace;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);outline:none;}
+  .model-row select, .model-row input{flex:1;padding:9px 12px;font-size:13px;}
+  #scan-input{width:100%;padding:14px;font-size:18px;font-family:'SF Mono',Consolas,monospace;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);outline:none;}
   #scan-input:focus{border-color:var(--accent);}
   #scan-input:disabled{opacity:0.5;cursor:not-allowed;}
-  .scan-hint{font-size:12px;color:var(--text3);margin-top:10px;}
-  .scan-warn{font-size:12px;color:var(--amber-text);margin-top:10px;}
-  .stats{display:flex;gap:12px;margin-bottom:20px;}
-  .stat{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;}
-  .stat-num{font-size:28px;font-weight:600;color:var(--accent-text);}
-  .stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;margin-top:4px;}
-  .log-title{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+  .scan-hint{font-size:11px;color:var(--text3);margin-top:10px;}
+  .scan-warn{font-size:11px;color:var(--amber-text);margin-top:10px;}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;text-align:left;}
+  .stat-num{font-size:26px;font-weight:600;letter-spacing:-0.02em;color:var(--text);}
+  .stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-top:6px;}
+  .log-title{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.15em;margin-bottom:10px;font-weight:500;}
   .log-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;font-size:13px;}
-  .log-serial{font-family:monospace;}
+  .log-serial{font-family:'SF Mono',Consolas,monospace;}
   .log-model{color:var(--text3);font-size:11px;margin-left:8px;}
   .log-ok{color:var(--green-text);}
   .log-dupe{color:var(--amber-text);}
   .empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px;}
-  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 18px;border-radius:var(--radius);font-size:13px;opacity:0;transition:opacity 0.2s;pointer-events:none;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:10px 18px;border-radius:var(--radius);font-size:13px;opacity:0;transition:opacity 0.2s;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,0.12);}
   .toast.show{opacity:1;}
-  .gate{max-width:420px;margin:15vh auto 0;text-align:center;padding:32px;background:var(--surface);border:1px solid var(--border);border-radius:12px;}
-  .gate h2{font-size:16px;margin:0 0 10px;color:var(--accent-text);}
+  .gate{max-width:420px;margin:15vh auto 0;text-align:center;padding:32px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);}
+  .gate h2{font-size:16px;margin:0 0 10px;color:var(--text);}
   .gate p{font-size:13px;color:var(--text2);line-height:1.6;margin:0 0 18px;}
-  .gate a{display:inline-block;background:var(--accent);color:#04342C;font-weight:600;text-decoration:none;padding:10px 20px;border-radius:var(--radius);font-size:13px;}
-  .whoami{font-size:12px;color:var(--text3);}
-  .whoami button{background:none;border:none;color:var(--text3);text-decoration:underline;cursor:pointer;font-size:12px;font-family:inherit;padding:0;margin-left:8px;}
+  .gate a{display:inline-block;background:var(--accent);color:var(--accent-contrast);font-weight:500;text-decoration:none;padding:10px 20px;border-radius:var(--radius);font-size:12px;text-transform:uppercase;letter-spacing:0.05em;}
+  .whoami{font-size:11px;color:var(--text3);}
+  .whoami button{background:none;border:none;color:var(--text3);text-decoration:underline;cursor:pointer;font-size:11px;font-family:inherit;padding:0;margin-left:8px;}
+  .btn{padding:9px 16px;border:1px solid var(--border2);border-radius:var(--radius);background:transparent;color:var(--text);cursor:pointer;font-size:12px;font-family:inherit;transition:all 0.15s;text-transform:uppercase;letter-spacing:0.05em;}
+  .btn:hover{background:var(--surface2);}
+  .btn-primary{background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);font-weight:500;}
+  .btn-primary:hover{opacity:0.85;}
 </style>
 </head>
 <body>
@@ -62,7 +79,7 @@
       <option value="Nodus">Nodus</option>
       <option value="Connexus">Connexus</option>
     </select>
-    <button id="wh-settings-btn" onclick="openWarehousingSettings()" style="display:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:14px;cursor:pointer;margin-left:8px;" title="Settings">⚙</button>
+    <button id="wh-settings-btn" class="btn" onclick="openWarehousingSettings()" style="display:none;padding:8px 10px;font-size:14px;margin-left:8px;" title="Settings">⚙</button>
   </div>
 
   <div class="scan-card">
@@ -87,7 +104,10 @@
     </div>
   </div>
 
-  <div class="log-title">Current stock by model</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <div class="log-title" style="margin-bottom:0;">Current stock by model</div>
+    <button class="btn" id="wh-refresh-sq-stock" onclick="refreshSquarespaceStock()" style="font-size:10px;padding:5px 10px;display:none;">Refresh Squarespace data</button>
+  </div>
   <div id="stock-by-model"></div>
 
   <div class="log-title" style="margin-top:24px;">Recent scans</div>
@@ -97,18 +117,18 @@
 <div class="toast" id="toast"></div>
 
 <div id="wh-settings-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;align-items:center;justify-content:center;" onclick="if(event.target===this)closeWarehousingSettings()">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:420px;max-width:90vw;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;width:420px;max-width:90vw;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-      <div style="font-size:15px;font-weight:600;color:var(--accent-text);">Settings</div>
+      <div style="font-size:15px;font-weight:600;color:var(--text);">Settings</div>
       <button onclick="closeWarehousingSettings()" style="background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;">×</button>
     </div>
-    <div style="font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Squarespace API key</div>
+    <div class="scan-label" style="margin-bottom:8px;">Squarespace API key</div>
     <p style="font-size:12px;color:var(--text2);margin:0 0 12px;line-height:1.5;">Powers the Model dropdown for Nodus. Stored the same locked-down way as the rest of Pivot's integration keys — not readable from the browser once saved, only through a server-side function.</p>
     <div id="wh-sq-status" style="font-size:12.5px;color:var(--text3);margin-bottom:12px;">Checking…</div>
-    <input id="wh-sq-key-input" type="password" placeholder="Paste the Squarespace API key" autocomplete="off" style="width:100%;padding:10px 12px;font-size:13px;font-family:monospace;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);outline:none;margin-bottom:12px;">
+    <input id="wh-sq-key-input" type="password" placeholder="Paste the Squarespace API key" autocomplete="off" style="width:100%;padding:10px 12px;font-size:13px;font-family:'SF Mono',Consolas,monospace;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);outline:none;margin-bottom:12px;">
     <div style="display:flex;gap:8px;">
-      <button onclick="saveSquarespaceKey()" style="flex:1;background:var(--accent);color:#04342C;font-weight:600;border:none;border-radius:var(--radius);padding:10px;font-size:13px;cursor:pointer;">Save key</button>
-      <button onclick="removeSquarespaceKey()" style="background:none;color:var(--amber-text);border:1px solid var(--amber-border);border-radius:var(--radius);padding:10px 14px;font-size:13px;cursor:pointer;">Remove</button>
+      <button class="btn btn-primary" onclick="saveSquarespaceKey()" style="flex:1;">Save key</button>
+      <button class="btn" style="color:var(--red-text);border-color:var(--red-border);" onclick="removeSquarespaceKey()">Remove</button>
     </div>
     <div id="wh-sq-msg" style="margin-top:10px;font-size:12px;"></div>
   </div>
@@ -274,8 +294,13 @@ async function refreshStats(){
   await refreshStockByModel();
 }
 
+let squarespaceStockCache = null; // {model: {quantity, isUnlimited}} — fetched once per session/brand switch, not per scan
+
 async function refreshStockByModel(){
   const el = $('stock-by-model');
+  const refreshBtn = $('wh-refresh-sq-stock');
+  refreshBtn.style.display = activeBrand === 'Nodus' ? 'inline-block' : 'none';
+
   const { data, error } = await sb.from('warehouse_units').select('model')
     .eq('brand', activeBrand).eq('status', 'in_stock');
   if(error || !data){ el.innerHTML = '<div class="empty">Could not load stock.</div>'; return; }
@@ -286,15 +311,75 @@ async function refreshStockByModel(){
     counts[key] = (counts[key]||0) + 1;
   });
 
+  // Squarespace comparison only applies to Nodus for now (Connexus has no
+  // store to compare against yet). Fetched once and cached, not re-pulled
+  // on every scan — it's a slower, three-step lookup on Squarespace's side
+  // (products → variants → inventory) and doesn't change from a scan here
+  // anyway, since scanning only affects Pivot's own count.
+  let sqStock = null;
+  if(activeBrand === 'Nodus'){
+    if(squarespaceStockCache === null) await refreshSquarespaceStock(/*silent*/ true);
+    sqStock = squarespaceStockCache;
+  }
+
   const keys = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || a.localeCompare(b));
+  // Also list any Squarespace models with zero Pivot-recorded stock, so a
+  // model that's sold out in the warehouse but still listed live stands out.
+  if(sqStock){
+    Object.keys(sqStock).forEach(m => { if(!(m in counts)) keys.push(m); });
+  }
+
   if(!keys.length){ el.innerHTML = '<div class="empty">Nothing in stock yet for this brand.</div>'; return; }
 
-  el.innerHTML = keys.map(k => `
-    <div class="log-row">
-      <span>${escapeHtml(k)}</span>
-      <span style="font-weight:600;">${counts[k]}</span>
-    </div>
-  `).join('');
+  el.innerHTML = keys.map(k => {
+    const pivotCount = counts[k] || 0;
+    let sqCell = '';
+    if(sqStock){
+      const sq = sqStock[k];
+      if(!sq){
+        sqCell = `<span style="color:var(--text3);font-size:12px;">not on Squarespace</span>`;
+      } else if(sq.isUnlimited){
+        sqCell = `<span style="color:var(--text3);font-size:12px;">unlimited</span>`;
+      } else {
+        const mismatch = sq.quantity !== pivotCount;
+        sqCell = `<span style="${mismatch?'color:var(--amber-text);font-weight:600;':'color:var(--text3);'}font-size:12px;">${sq.quantity} on site${mismatch?' ⚠':''}</span>`;
+      }
+    }
+    return `
+      <div class="log-row">
+        <span>${escapeHtml(k)}</span>
+        <span style="display:flex;gap:14px;align-items:center;">
+          ${sqCell}
+          <span style="font-weight:600;">${pivotCount}</span>
+        </span>
+      </div>
+    `;
+  }).join('');
+}
+
+async function refreshSquarespaceStock(silent){
+  if(activeBrand !== 'Nodus') return;
+  const refreshBtn = $('wh-refresh-sq-stock');
+  if(!silent && refreshBtn){ refreshBtn.disabled = true; refreshBtn.textContent = 'Refreshing…'; }
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/squarespace-inventory`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+    });
+    const result = await res.json();
+    if(!result.ok){
+      if(!silent) showToast('Could not load Squarespace stock — ' + (result.error||'try again'));
+      squarespaceStockCache = squarespaceStockCache || {};
+    } else {
+      const map = {};
+      (result.stock||[]).forEach(s => { map[s.model] = { quantity: s.quantity, isUnlimited: s.isUnlimited }; });
+      squarespaceStockCache = map;
+    }
+  } catch(e){
+    if(!silent) showToast('Could not load Squarespace stock — check connection');
+    squarespaceStockCache = squarespaceStockCache || {};
+  }
+  if(refreshBtn){ refreshBtn.disabled = false; refreshBtn.textContent = 'Refresh Squarespace data'; }
+  await refreshStockByModel();
 }
 
 function renderLog(){
